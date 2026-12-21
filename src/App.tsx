@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
+import { LogOut } from 'lucide-react';
+import { AuthScreen } from './components/AuthScreen';
 import { CharacterHeader } from './components/CharacterHeader';
 import { DefensePanel } from './components/DefensePanel';
 import { GearChecklist } from './components/GearChecklist';
 import { SkillGemPlanner } from './components/SkillGemPlanner';
 import { ProgressionTab } from './components/ProgressionTab';
 import { DEFAULT_CHARACTER } from './data/defaults';
+import { httpAuthService, type AuthUser } from './services/httpAuthService';
 import {
   exportCharacterJson,
   importCharacterJson,
@@ -16,12 +19,44 @@ import type { CharacterState } from './types/character';
 type ActiveTab = 'overview' | 'gear' | 'skills' | 'progression';
 
 export default function App() {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
+
   const [character, setCharacter] = useState<CharacterState>(() => loadCharacterState());
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
 
   useEffect(() => {
+    let active = true;
+
+    httpAuthService
+      .getCurrentUser()
+      .then((currentUser) => {
+        if (active) setUser(currentUser);
+      })
+      .finally(() => {
+        if (active) setAuthLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
     saveCharacterState(character);
-  }, [character]);
+  }, [character, user]);
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await httpAuthService.logout();
+    } finally {
+      setUser(null);
+      setLoggingOut(false);
+    }
+  };
 
   const handleExport = () => {
     const blob = new Blob([exportCharacterJson(character)], { type: 'application/json' });
@@ -42,8 +77,38 @@ export default function App() {
     }
   };
 
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0b0d10] text-sm text-zinc-400">
+        Verificando sessão...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthScreen onAuthenticated={setUser} />;
+  }
+
   return (
     <main className="mx-auto flex min-h-screen max-w-6xl flex-col gap-4 p-4 sm:p-6">
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-[#12151b] px-4 py-3">
+        <div className="text-xs text-zinc-400">
+          Logado como{' '}
+          <span className="font-semibold text-amber-300">{user.username}</span>{' '}
+          <span className="text-zinc-500">({user.email})</span>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={loggingOut}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-[#0b0d10] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-red-500/50 hover:text-red-300 disabled:opacity-50"
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          {loggingOut ? 'Saindo...' : 'Sair'}
+        </button>
+      </header>
+
       <CharacterHeader
         meta={character.meta}
         onChangeMeta={(patch) =>
