@@ -9,6 +9,7 @@ import { SkillGemPlanner } from './components/SkillGemPlanner';
 import { ProgressionTab } from './components/ProgressionTab';
 import { DEFAULT_CHARACTER } from './data/defaults';
 import { httpAuthService, type AuthUser } from './services/httpAuthService';
+import { applyLevelScaling, resetCharacterToLevel1 } from './state/levelScaling';
 import {
   characterApi,
   type CharacterSummary,
@@ -40,6 +41,8 @@ export default function App() {
 
   const skipNextSaveRef = useRef(true);
   const saveTimerRef = useRef<number | null>(null);
+
+  
 
   const loadCharacterById = useCallback(async (id: string) => {
     skipNextSaveRef.current = true;
@@ -320,14 +323,28 @@ useEffect(() => {
         </div>
       </header>
 
-      <CharacterHeader
+<CharacterHeader
         meta={character.meta}
         onChangeMeta={(patch) =>
-          setCharacter((prev) => ({ ...prev, meta: { ...prev.meta, ...patch } }))
+          setCharacter((prev) => {
+            if (typeof patch.level === 'number' && patch.level !== prev.meta.level) {
+              const scaled = applyLevelScaling(prev, patch.level);
+              return {
+                ...scaled,
+                meta: { ...scaled.meta, ...patch, level: scaled.meta.level },
+              };
+            }
+
+            return {
+              ...prev,
+              updatedAt: new Date().toISOString(),
+              meta: { ...prev.meta, ...patch },
+            };
+          })
         }
         onExport={handleExport}
         onImport={handleImport}
-        onReset={() => setCharacter(DEFAULT_CHARACTER)}
+        onReset={() => setCharacter((prev) => resetCharacterToLevel1(prev))}
       />
 
       <nav className="flex flex-wrap gap-2 rounded-xl border border-zinc-800 bg-[#12151b] p-2">
