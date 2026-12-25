@@ -25,6 +25,7 @@ export interface CharacterMeta {
   id: string;
   name: string;
   class: string;
+  classId?: string;
   ascendancy: string;
   level: number;
   league: string;

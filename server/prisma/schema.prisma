@@ -8,12 +8,32 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(cuid())
+  id           String      @id @default(cuid())
   username     String
-  email        String   @unique
-  passwordHash String   @map("password_hash")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  email        String      @unique
+  passwordHash String      @map("password_hash")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+  characters   Character[]
 
   @@map("users")
+}
+
+model Character {
+  id            String   @id @default(cuid())
+  userId        String   @map("user_id")
+  name          String
+  classId       String   @map("class_id")
+  className     String   @map("class_name")
+  ascendancy    String   @default("")
+  level         Int      @default(1)
+  schemaVersion Int      @default(1) @map("schema_version")
+  payload       Json
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("characters")
 }
